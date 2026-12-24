@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}My Profile — Copper Cup Coffee Co.{% endblock %}
+
+{% block content %}
+<section class="max-w-3xl mx-auto px-4 sm:px-6 py-12">
+  <h1 class="font-display font-bold text-3xl text-forest-dark mb-8">My Profile</h1>
+
+  <div class="bg-white rounded-2xl shadow-sm p-6 flex items-center gap-5 mb-8">
+    <div class="w-16 h-16 rounded-full bg-forest text-cream flex items-center justify-center text-2xl font-display font-bold">
+      {{ (history.name[0] if history else 'G') | upper }}
+    </div>
+    <div>
+      <h2 class="font-display font-semibold text-lg text-forest-dark">{{ history.name if history else 'Guest' }}</h2>
+      <p class="text-sm text-stone-500">guest@coppercup.example &middot; Member since 2026</p>
+    </div>
+  </div>
+
+  <h2 class="font-display font-semibold text-xl text-forest-dark mb-4">Recent Order</h2>
+  {% if history %}
+  <div class="bg-white rounded-2xl shadow-sm p-6">
+    <div class="flex justify-between mb-4 pb-4 border-b border-forest/10">
+      <span class="text-stone-500">Order #{{ history.id }}</span>
+      <span class="text-stone-400 text-sm">{{ history.placed_at }}</span>
+    </div>
+    <ul class="space-y-2 mb-4 text-sm">
+      {% for line in history.lines %}
+      <li class="flex justify-between text-stone-600">
+        <span>{{ line.qty }}x {{ line.name }} ({{ line.size }})</span>
+        <span>${{ '%.2f' % (line.price * line.qty) }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="flex justify-between font-bold text-forest-dark border-t border-forest/10 pt-4">
+      <span>Total</span><span>${{ '%.2f' % history.total }}</span>
+    </div>
+  </div>
+  {% else %}
+  <div class="bg-white rounded-2xl shadow-sm p-8 text-center text-stone-500">
+    <p class="mb-4">No orders yet.</p>
+    <a href="{{ url_for('menu') }}" class="btn-primary px-6 py-3 rounded-full inline-block">Order Now</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

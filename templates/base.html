@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Copper Cup Coffee Co.{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>☕</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: { DEFAULT: '#1F4D3D', dark: '#16352A', light: '#2E6B55' },
+            copper: { DEFAULT: '#C87941', light: '#E2A268', dark: '#9C5A2C' },
+            cream: '#FBF7F0',
+          },
+          fontFamily: {
+            display: ['Poppins', 'sans-serif'],
+            body: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="bg-cream text-stone-800 font-body min-h-screen flex flex-col">
+
+  <header class="bg-forest text-cream sticky top-0 z-50 shadow-lg">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="flex items-center justify-between h-16">
+        <a href="{{ url_for('home') }}" class="flex items-center gap-2 font-display font-bold text-xl tracking-wide">
+          <span class="text-2xl">☕</span>
+          <span>Copper Cup</span>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-7 font-medium">
+          <a href="{{ url_for('home') }}" class="nav-link">Home</a>
+          <a href="{{ url_for('menu') }}" class="nav-link">Menu</a>
+          <a href="{{ url_for('rewards') }}" class="nav-link">Rewards</a>
+          <a href="{{ url_for('profile') }}" class="nav-link">Profile</a>
+        </nav>
+
+        <div class="flex items-center gap-4">
+          <form action="{{ url_for('search') }}" method="get" class="hidden sm:block">
+            <input type="text" name="q" placeholder="Search menu..."
+                   class="rounded-full px-4 py-1.5 text-sm text-stone-800 bg-cream/90 focus:outline-none focus:ring-2 focus:ring-copper w-40 md:w-56" />
+          </form>
+          <a href="{{ url_for('cart') }}" class="relative flex items-center">
+            <span class="text-2xl">🛍️</span>
+            {% if cart_count and cart_count > 0 %}
+            <span class="absolute -top-2 -right-2 bg-copper text-xs font-bold text-forest-dark rounded-full h-5 w-5 flex items-center justify-center">{{ cart_count }}</span>
+            {% endif %}
+          </a>
+          <button id="menu-toggle" class="md:hidden text-2xl leading-none">&#9776;</button>
+        </div>
+      </div>
+
+      <nav id="mobile-menu" class="hidden md:hidden pb-4 flex flex-col gap-3 font-medium">
+        <a href="{{ url_for('home') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('menu') }}" class="nav-link">Menu</a>
+        <a href="{{ url_for('rewards') }}" class="nav-link">Rewards</a>
+        <a href="{{ url_for('profile') }}" class="nav-link">Profile</a>
+        <form action="{{ url_for('search') }}" method="get" class="pt-2">
+          <input type="text" name="q" placeholder="Search menu..."
+                 class="rounded-full px-4 py-1.5 text-sm text-stone-800 bg-cream/90 w-full focus:outline-none focus:ring-2 focus:ring-copper" />
+        </form>
+      </nav>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 mt-4 space-y-2">
+        {% for category, message in messages %}
+          <div class="rounded-lg px-4 py-3 text-sm font-medium shadow
+                      {{ 'bg-forest/10 text-forest-dark border border-forest/30' if category == 'success' else 'bg-red-100 text-red-700 border border-red-300' }}">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="flex-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="bg-forest-dark text-cream/80 mt-16">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 sm:grid-cols-3 gap-8 text-sm">
+      <div>
+        <div class="flex items-center gap-2 font-display font-bold text-lg text-cream mb-2">
+          <span>☕</span><span>Copper Cup Coffee Co.</span>
+        </div>
+        <p>Small-batch roasted, warmly served. A demo ordering experience built with Python &amp; Flask.</p>
+      </div>
+      <div>
+        <h4 class="font-display font-semibold text-cream mb-2">Explore</h4>
+        <ul class="space-y-1">
+          <li><a href="{{ url_for('menu') }}" class="hover:text-copper">Full Menu</a></li>
+          <li><a href="{{ url_for('rewards') }}" class="hover:text-copper">Rewards Program</a></li>
+          <li><a href="{{ url_for('profile') }}" class="hover:text-copper">My Profile</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-display font-semibold text-cream mb-2">About this project</h4>
+        <p>A sample Flask frontend app, containerized with Docker and deployable to AWS.</p>
+      </div>
+    </div>
+    <div class="text-center text-xs py-4 border-t border-cream/10">&copy; {{ 2026 }} Copper Cup Coffee Co. — demo project, not a real business.</div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

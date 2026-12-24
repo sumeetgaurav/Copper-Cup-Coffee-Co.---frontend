@@ -1,0 +1,9 @@
+services:
+  web:
+    build: .
+    image: coppercup-coffee:local
+    ports:
+      - "8000:8000"
+    environment:
+      - SECRET_KEY=dev-secret-key-change-in-production
+    restart: unless-stopped

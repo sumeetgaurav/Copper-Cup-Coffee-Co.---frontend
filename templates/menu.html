@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Menu — Copper Cup Coffee Co.{% endblock %}
+
+{% block content %}
+<section class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+  <div class="mb-8">
+    <h1 class="font-display font-bold text-3xl text-forest-dark mb-2">Our Menu</h1>
+    {% if search_query %}
+      <p class="text-stone-500">Showing results for "<span class="font-semibold">{{ search_query }}</span>" &mdash; {{ items|length }} item(s)</p>
+    {% else %}
+      <p class="text-stone-500">Hand-crafted drinks and fresh bakes, made to order.</p>
+    {% endif %}
+  </div>
+
+  <div class="flex flex-wrap gap-2 mb-10">
+    {% for cat in categories %}
+    <a href="{{ url_for('menu', category=cat) }}"
+       class="px-4 py-2 rounded-full text-sm font-medium transition
+              {{ 'bg-forest text-cream' if cat == active_category and not search_query else 'bg-white text-forest-dark border border-forest/20 hover:bg-forest/5' }}">
+      {{ cat }}
+    </a>
+    {% endfor %}
+  </div>
+
+  {% if items %}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for item in items %}
+    <div class="card-hover bg-white rounded-2xl p-5 shadow-sm flex flex-col">
+      <a href="{{ url_for('item_detail', item_id=item.id) }}" class="block">
+        <div class="icon-badge text-cream w-16 h-16 mb-4">{{ item.icon }}</div>
+        <span class="text-xs font-semibold uppercase tracking-wide text-copper-dark">{{ item.category }}</span>
+        <h3 class="font-display font-semibold text-lg text-forest-dark mt-1 mb-1">{{ item.name }}</h3>
+        <p class="text-sm text-stone-500 mb-4 line-clamp-2">{{ item.description }}</p>
+      </a>
+      <div class="mt-auto flex items-center justify-between">
+        <span class="font-semibold text-copper-dark text-lg">${{ '%.2f' % item.base_price }}</span>
+        <a href="{{ url_for('item_detail', item_id=item.id) }}"
+           class="btn-primary text-sm px-4 py-2 rounded-full">Customize</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-center py-20 text-stone-500">
+    <div class="text-5xl mb-4">🔍</div>
+    <p>No items matched your search. Try another term.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

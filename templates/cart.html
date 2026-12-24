@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Your Cart — Copper Cup Coffee Co.{% endblock %}
+
+{% block content %}
+<section class="max-w-4xl mx-auto px-4 sm:px-6 py-12">
+  <h1 class="font-display font-bold text-3xl text-forest-dark mb-8">Your Cart</h1>
+
+  {% if summary.lines %}
+  <div class="bg-white rounded-2xl shadow-sm divide-y divide-forest/10 mb-8">
+    {% for line in summary.lines %}
+    <div class="flex items-center gap-4 p-5">
+      <div class="icon-badge text-cream w-14 h-14 text-2xl shrink-0">{{ line.icon }}</div>
+      <div class="flex-1 min-w-0">
+        <h3 class="font-display font-semibold text-forest-dark">{{ line.name }}</h3>
+        <p class="text-sm text-stone-500">{{ line.size }} &middot; ${{ '%.2f' % line.price }} each</p>
+      </div>
+      <form method="post" action="{{ url_for('update_cart', line_key=line.key) }}" class="flex items-center gap-2">
+        <input type="number" name="qty" value="{{ line.qty }}" min="0" max="12"
+               class="w-16 rounded-lg border-2 border-forest/15 px-2 py-1 text-center focus:outline-none focus:border-copper" />
+        <button type="submit" class="text-sm font-semibold text-forest-dark hover:text-copper-dark">Update</button>
+      </form>
+      <span class="font-semibold text-copper-dark w-16 text-right">${{ '%.2f' % (line.price * line.qty) }}</span>
+      <form method="post" action="{{ url_for('remove_from_cart', line_key=line.key) }}">
+        <button type="submit" class="text-stone-400 hover:text-red-500 text-xl leading-none">&times;</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="bg-white rounded-2xl shadow-sm p-6 max-w-sm ml-auto">
+    <div class="flex justify-between text-stone-600 mb-2">
+      <span>Subtotal</span><span>${{ '%.2f' % summary.subtotal }}</span>
+    </div>
+    <div class="flex justify-between text-stone-600 mb-4">
+      <span>Tax</span><span>${{ '%.2f' % summary.tax }}</span>
+    </div>
+    <div class="flex justify-between font-display font-bold text-lg text-forest-dark border-t border-forest/10 pt-4 mb-6">
+      <span>Total</span><span>${{ '%.2f' % summary.total }}</span>
+    </div>
+    <a href="{{ url_for('checkout') }}" class="btn-primary block text-center px-6 py-3 rounded-full">
+      Proceed to Checkout
+    </a>
+  </div>
+  {% else %}
+  <div class="text-center py-20 text-stone-500">
+    <div class="text-5xl mb-4">🛍️</div>
+    <p class="mb-6">Your cart is empty.</p>
+    <a href="{{ url_for('menu') }}" class="btn-primary px-6 py-3 rounded-full inline-block">Browse the Menu</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

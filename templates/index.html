@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Copper Cup Coffee Co. — Handcrafted Coffee, Ordered Simply{% endblock %}
+
+{% block content %}
+<section class="hero-pattern bg-forest text-cream">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28 flex flex-col sm:flex-row items-center gap-10">
+    <div class="flex-1 text-center sm:text-left">
+      <p class="uppercase tracking-[0.2em] text-copper-light text-sm font-semibold mb-4">Freshly Brewed Daily</p>
+      <h1 class="font-display font-extrabold text-4xl sm:text-5xl leading-tight mb-5">
+        Great coffee,<br class="hidden sm:block" /> ordered in seconds.
+      </h1>
+      <p class="text-cream/80 max-w-md mx-auto sm:mx-0 mb-8">
+        Hand-pulled espresso, slow-steeped cold brew, and fresh bakes —
+        browse the menu, customize your order, and earn rewards with every cup.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-4 justify-center sm:justify-start">
+        <a href="{{ url_for('menu') }}" class="btn-primary px-7 py-3 rounded-full inline-block">Order Now</a>
+        <a href="{{ url_for('rewards') }}" class="btn-outline px-7 py-3 rounded-full inline-block">View Rewards</a>
+      </div>
+    </div>
+    <div class="flex-1 flex justify-center">
+      <div class="w-56 h-56 sm:w-72 sm:h-72 rounded-full bg-copper/20 flex items-center justify-center text-[8rem] sm:text-[10rem]">
+        ☕
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="max-w-6xl mx-auto px-4 sm:px-6 py-16">
+  <div class="flex items-end justify-between mb-8">
+    <h2 class="font-display font-bold text-2xl sm:text-3xl text-forest-dark">Featured Favorites</h2>
+    <a href="{{ url_for('menu') }}" class="text-copper-dark font-semibold hover:underline">See full menu &rarr;</a>
+  </div>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    {% for item in featured %}
+    <a href="{{ url_for('item_detail', item_id=item.id) }}" class="card-hover bg-white rounded-2xl p-5 shadow-sm block">
+      <div class="icon-badge text-cream w-16 h-16 mb-4">{{ item.icon }}</div>
+      <h3 class="font-display font-semibold text-lg text-forest-dark mb-1">{{ item.name }}</h3>
+      <p class="text-sm text-stone-500 mb-3 line-clamp-2">{{ item.description }}</p>
+      <span class="font-semibold text-copper-dark">${{ '%.2f' % item.base_price }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="bg-copper/10">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-16 grid grid-cols-1 sm:grid-cols-3 gap-8 text-center">
+    <div>
+      <div class="text-4xl mb-3">🌱</div>
+      <h3 class="font-display font-semibold text-lg text-forest-dark mb-1">Ethically Sourced</h3>
+      <p class="text-sm text-stone-600">Beans sourced from growers we know by name.</p>
+    </div>
+    <div>
+      <div class="text-4xl mb-3">⭐</div>
+      <h3 class="font-display font-semibold text-lg text-forest-dark mb-1">Earn Rewards</h3>
+      <p class="text-sm text-stone-600">Every order earns stars toward free drinks and perks.</p>
+    </div>
+    <div>
+      <div class="text-4xl mb-3">⚡</div>
+      <h3 class="font-display font-semibold text-lg text-forest-dark mb-1">Order in Seconds</h3>
+      <p class="text-sm text-stone-600">Customize your size, add to cart, and check out fast.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
