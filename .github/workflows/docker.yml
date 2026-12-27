@@ -40,7 +40,7 @@ jobs:
             ${{ env.IMAGE }}:${{ steps.vars.outputs.sha_short }}
 
       - name: Run Trivy image scan
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.33.1
         with:
           scan-type: image
           image-ref: ${{ env.IMAGE }}:${{ steps.vars.outputs.sha_short }}
