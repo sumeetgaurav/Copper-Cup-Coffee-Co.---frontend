@@ -1,0 +1,28 @@
+# Goal: Lint Python code with Ruff (PEP 8).
+# No automated test suite exists yet for this app, so there is no pytest step
+# here (add one once tests are introduced).
+
+name: Lint
+
+on:
+  workflow_call:
+
+jobs:
+  CI-Code-Linter:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install ruff
+        run: pip install ruff
+
+      - name: Run code linting
+        run: ruff check .

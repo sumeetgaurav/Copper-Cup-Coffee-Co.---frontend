@@ -193,3 +193,11 @@ This is exactly what the `deploy` job in `.github/workflows/deploy.yml` (or the 
 - The cart and "last order" are stored in the server-side Flask session (signed cookie), so no database is required for this demo.
 - Checkout is a mock form — no real payment is processed and no card data is transmitted or stored.
 - No Kubernetes manifests are included by design; deployment targets a single Docker container on EC2.
+
+
+
+  docker build -t coffee-shop:1.0 .  - Command to build Docker Images  # 1. Build the image
+   docker images                                                        # 2. Confirm it exists
+   docker run -d -p 8000:8000 --name coffee-shop coffee-shop:1.0 -      # 3. Create and start the container
+   docker exec -it eb1a8e2def84 bash- To go inside the container
+   docker ps

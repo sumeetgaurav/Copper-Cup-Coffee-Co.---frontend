@@ -1,0 +1,44 @@
+# Goal: Orchestrate the full CI/CD pipeline.
+# Flow: Secret-Scanning -> Trivy-FS-Scan (filesystem) -> Lint -> Sonar-Scan
+#       -> Docker-Build-and-Push (build -> Trivy image scan -> push)
+#       -> Deploy-to-EC2 (docker compose pull/up on the EC2 host)
+#       -> DAST-Scan (OWASP ZAP baseline scan against the live EC2 app)
+
+name: CICD
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  Secret-Scanning:
+    uses: ./.github/workflows/secret_scan.yml
+
+  Trivy-FS-Scan:
+    needs: Secret-Scanning
+    uses: ./.github/workflows/trivy_fs_scan.yml
+
+  Code-Linter:
+    needs: Trivy-FS-Scan
+    uses: ./.github/workflows/lint_test.yml
+
+  Sonar-Scan:
+    secrets: inherit
+    needs: Code-Linter
+    uses: ./.github/workflows/sonar_scan.yml
+
+  Docker-Build-and-Push:
+    secrets: inherit
+    needs: Sonar-Scan
+    uses: ./.github/workflows/docker.yml
+
+  Deploy-to-EC2:
+    secrets: inherit
+    needs: Docker-Build-and-Push
+    uses: ./.github/workflows/cd.yml
+
+  DAST-Scan:
+    secrets: inherit
+    needs: Deploy-to-EC2
+    uses: ./.github/workflows/dast_scan.yml
