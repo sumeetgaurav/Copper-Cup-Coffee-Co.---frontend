@@ -1,10 +1,10 @@
-services:
-  web:
-    image: ${IMAGE}
-    container_name: ${CONTAINER_NAME}
+services:                           # Define the services that make up your application
+  app:                              # Define the app service
+    image: ${IMAGE}                    # workflow will set this to the latest pushed image
+    container_name: ${CONTAINER_NAME}  # workflow will set this to the container name
     ports:
       - "80:8000"
-    environment:
+    environment:                   # Set environment variables for the container
       - SECRET_KEY=${SECRET_KEY}
       - SMTP_HOST=${SMTP_HOST}
       - SMTP_PORT=${SMTP_PORT}

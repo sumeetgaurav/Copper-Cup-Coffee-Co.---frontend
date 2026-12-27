@@ -1,213 +1,494 @@
-# Copper Cup Coffee Co.
+# ☕ Copper Cup Coffee Co. — Frontend
 
-A simple Python (Flask) frontend for a coffeehouse ordering experience — browse the menu,
-customize drinks, manage a cart, check out, and track rewards. Styled with Tailwind CSS for
-a polished, responsive UI. Built to be containerized with Docker and deployed to AWS
-(no Kubernetes required).
+> A Flask-based coffeehouse ordering web app, containerized with Docker and shipped to AWS EC2 through a fully automated **DevSecOps** pipeline (secret scanning → vulnerability scanning → static analysis → build → scan → deploy → live security test).
 
-> This is an original demo brand ("Copper Cup Coffee Co.") inspired by typical coffeehouse
-> ordering apps. It does not use Starbucks' name, logo, or trademarks.
+> **Trademark note:** "Copper Cup Coffee Co." is an original demo brand inspired by typical coffeehouse ordering apps. It does **not** use Starbucks' name, logo, or trademarks.
 
-## Features
+---
 
-- **Home** — hero section, featured drinks
-- **Menu** — category filters, search
-- **Item detail** — size selection, quantity, add to cart
-- **Cart** — update quantities, remove items, live subtotal/tax/total
-- **Checkout** — mock payment form (no real payment processing)
-- **Order confirmation** — order number + summary
-- **Rewards** — star progress bar, tier, redeemable rewards
-- **Profile** — mock account info + most recent order
+## 📑 Index
 
-## Tech Stack
+1. [System Architecture & DevSecOps Pipeline Diagrams](#1-system-architecture--devsecops-pipeline-diagrams)
+2. [Prerequisites](#2-prerequisites)
+3. [What This App Is About](#3-what-this-app-is-about)
+4. [Technology Stack — Layer by Layer](#4-technology-stack--layer-by-layer)
+5. [Folder Structure](#5-folder-structure)
+6. [Dependencies](#6-dependencies)
+7. [How It Gets Deployed & Executed on EC2 (Step by Step)](#7-how-it-gets-deployed--executed-on-ec2-step-by-step)
+8. [Dockerfile & docker-compose.yml — Line by Line](#8-dockerfile--docker-composeyml--line-by-line)
+9. [Running the Pulled Image Yourself on a Fresh EC2 Box](#9-running-the-pulled-image-yourself-on-a-fresh-ec2-box)
+10. [DevSecOps Pipeline Stages — What Each One Does & Why](#10-devsecops-pipeline-stages--what-each-one-does--why)
+11. [Troubleshooting — Container / App Not Running](#11-troubleshooting--container--app-not-running)
 
-- Python 3.12, Flask 3
-- Jinja2 templates + Tailwind CSS (via CDN)
-- Gunicorn (production WSGI server)
-- Docker + GitHub Actions (or Jenkins) for CI/CD
-- Deploys to a plain AWS EC2 instance (Docker, no Kubernetes/ECS required)
+---
 
-## Project Structure
+## 1. System Architecture & DevSecOps Pipeline Diagrams
 
+### 1.1 System Design Architecture
+
+```mermaid
+flowchart TB
+    U["🧑 User Browser"] -->|"HTTP :80"| SG["AWS Security Group\n(inbound 22, 80)"]
+    SG --> EC2["AWS EC2 Instance\n(Ubuntu / Amazon Linux)"]
+
+    subgraph EC2HOST["EC2 Host — Docker Engine"]
+        direction TB
+        COMPOSE["docker-compose.yml"] -->|"manages"| C["Container: coffee-shop\n(port 8000 → mapped to 80)"]
+        C --> GUNICORN["Gunicorn WSGI\n(3 workers)"]
+        GUNICORN --> FLASK["Flask App (app.py)"]
+        FLASK --> TEMPLATES["Jinja2 Templates\n+ Tailwind CSS (CDN)"]
+        FLASK --> MENU["In-memory Menu Catalog\n(data/menu.py)"]
+        FLASK --> SESSION["Signed Cookie Session\n(cart / last order — no DB)"]
+    end
+
+    FLASK -->|"SMTP (Contact Us)"| SMTP["External SMTP Relay\n(e.g. smtp.gmail.com)"]
+    SMTP --> INBOX["📧 Receiver Inbox"]
+
+    REG["🐳 Docker Hub Registry\n<user>/coffee-shop:latest"] -->|"docker compose pull"| COMPOSE
+    RUNNER["GitHub Actions\nSelf-hosted Runner"] -->|"SSH deploy"| EC2HOST
 ```
-.
-├── app.py                 # Flask routes and app logic
-├── data/menu.py            # Static menu catalog
-├── templates/              # Jinja2 HTML templates
-├── static/css/style.css    # Custom styles
-├── static/js/main.js       # Mobile nav toggle
-├── requirements.txt
-├── Dockerfile
-├── docker-compose.yml       # For local container testing
-├── .github/workflows/deploy.yml  # Build -> Push to Docker Hub -> Deploy to EC2
-├── Jenkinsfile              # Alternative: same pipeline for Jenkins
-└── .dockerignore / .gitignore
+
+### 1.2 DevSecOps CI/CD Pipeline
+
+```mermaid
+flowchart LR
+    T["git push → main"] --> S1["🔑 Secret Scanning\n(Gitleaks)"]
+    S1 --> S2["🛡️ Trivy FS Scan\n(filesystem/deps)"]
+    S2 --> S3["🧹 Code Linter\n(Ruff)"]
+    S3 --> S4["🔍 SonarCloud Scan\n(static analysis)"]
+    S4 --> S5["🐳 Docker Build\n+ Trivy Image Scan\n+ Push to Docker Hub"]
+    S5 --> S6["🚀 Deploy to EC2\n(docker compose pull/up)"]
+    S6 --> S7["🕷️ DAST Scan\n(OWASP ZAP baseline)"]
+
+    style S1 fill:#7f1d1d,color:#fff
+    style S2 fill:#7f1d1d,color:#fff
+    style S3 fill:#1e3a8a,color:#fff
+    style S4 fill:#1e3a8a,color:#fff
+    style S5 fill:#14532d,color:#fff
+    style S6 fill:#78350f,color:#fff
+    style S7 fill:#581c87,color:#fff
 ```
 
-## Run Locally (without Docker)
+Each stage only runs if the **previous one passes** (`needs:` dependency chain in `.github/workflows/devsecops-pipeline.yml`) — so a failed security gate stops the deployment before it ever reaches EC2.
+
+---
+
+## 2. Prerequisites
+
+### Knowledge / accounts you need
+- A **GitHub** account with Actions enabled on this repo, and permission to add repository **Secrets** and **Variables**.
+- A **Docker Hub** account (to host the built image).
+- A **SonarCloud** account + project (for the static-analysis stage).
+- An **AWS** account with an **EC2 instance** already launched (Ubuntu 22.04+ or Amazon Linux 2023), with a **security group** allowing inbound `TCP 22` (SSH) and `TCP 80` (HTTP).
+- A **self-hosted GitHub Actions runner** registered and running (the `Deploy-to-EC2` and `DAST-Scan` jobs use `runs-on: self-hosted`, not GitHub's hosted runners) — typically installed directly on the EC2 host or a machine with SSH/network access to it.
+- An SMTP account (e.g. a Gmail account with an **App Password**) if you want the "Contact Us" feature to actually send email.
+
+### Tools / CLI commands required
+
+| Tool | Used for | Install check |
+|---|---|---|
+| **Git** | Cloning the repo | `git --version` |
+| **Python 3.12** | Running the app locally without Docker | `python --version` |
+| **pip** | Installing Python dependencies | `pip --version` |
+| **Docker Engine** | Building/running the container | `docker --version` |
+| **Docker Compose plugin** | `docker compose` commands | `docker compose version` |
+| **SSH client** | Connecting to the EC2 instance | `ssh -V` |
+| **curl** | Health-checking the running app | `curl --version` |
+
+### Local project setup commands
 
 ```bash
+git clone <this-repo-url>
+cd Copper-Cup-Coffee-Co.---frontend
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-
+.venv\Scripts\activate        # Windows
+# source .venv/bin/activate   # macOS/Linux
 pip install -r requirements.txt
-python app.py
+python app.py                 # visit http://localhost:8000
 ```
 
-Visit http://localhost:8000
+---
 
-## Run with Docker
+## 3. What This App Is About
 
+**Copper Cup Coffee Co.** is a demo **coffeehouse ordering web app** — the kind of flow you'd see in a Starbucks-style mobile/web ordering experience, built purely as a DevSecOps showcase project (the app itself is intentionally simple; the real depth is in the pipeline around it).
+
+What a user can do:
+- Browse a **Home** page with featured drinks.
+- Browse the full **Menu**, filter by category, and **search**.
+- Open an **item detail** page, pick a size, set quantity, and add it to the cart.
+- Manage the **Cart** — update quantities, remove items, see live subtotal/tax/total.
+- **Checkout** with a mock payment form (no real payment processing, no card data stored).
+- Land on an **Order Confirmation** page with an order number and summary.
+- Track **Rewards** — a star progress bar and loyalty tier.
+- View a **Profile** page with mock account info and the most recent order.
+- Submit a **Contact Us** form, which emails the submission via SMTP.
+
+There is **no database** — the cart and last order live only in the Flask **signed-cookie session**, and the menu catalog is a static Python list (`data/menu.py`). This keeps the app stateless and disposable, which matters a lot for how deployment works (see [§7](#7-how-it-gets-deployed--executed-on-ec2-step-by-step)): any instance of the container can be thrown away and replaced without needing to migrate data.
+
+---
+
+## 4. Technology Stack — Layer by Layer
+
+| Layer | Technology | Role |
+|---|---|---|
+| **Presentation** | Jinja2 templates (`templates/*.html`) + Tailwind CSS (via CDN) + vanilla JS (`static/js/main.js`) | Renders the HTML pages and handles small client-side interactivity (e.g. mobile nav toggle) |
+| **Application / Web Framework** | **Flask 3** (Python 3.12) — `app.py` | Defines all routes (`/`, `/menu`, `/cart`, `/checkout`, `/contact`, …), request handling, session management, business logic (cart totals, rewards tier) |
+| **Data** | `data/menu.py` (static in-memory catalog) + Flask signed-cookie **session** | Acts as a lightweight substitute for a database — no persistence layer is needed for this demo |
+| **Notifications** | Python `smtplib` + `email.message.EmailMessage` | Sends the "Contact Us" form submissions as email via an external SMTP relay |
+| **WSGI / Production Server** | **Gunicorn** (3 workers) | Serves the Flask app in production instead of Flask's dev server — Flask's built-in server isn't meant for production traffic |
+| **Containerization** | **Docker** (`python:3.12-slim` base image) | Packages the app + its runtime + dependencies into one portable, reproducible image |
+| **Single-host Orchestration** | **Docker Compose** | Declares how the container should run (image, port mapping, env vars, restart policy) so it's reproducible instead of a long manual `docker run` command |
+| **CI/CD** | **GitHub Actions** (reusable `workflow_call` workflows) | Automates scanning, building, and deploying on every push to `main` |
+| **Security tooling** | Gitleaks, Trivy, Ruff, SonarCloud, OWASP ZAP | Shift-left + runtime security scanning at every stage of the pipeline (detailed in [§10](#10-devsecops-pipeline-stages--what-each-one-does--why)) |
+| **Image Registry** | **Docker Hub** | Stores the built, scanned image that EC2 pulls from |
+| **Infrastructure** | **AWS EC2** (Ubuntu/Amazon Linux) + a self-hosted GitHub Actions runner | The actual compute host that runs the container; no Kubernetes/ECS/Fargate — intentionally a single plain VM |
+
+---
+
+## 5. Folder Structure
+
+```
+Copper-Cup-Coffee-Co.---frontend/
+│
+├── .github/
+│   └── workflows/
+│       ├── devsecops-pipeline.yml   # Orchestrator: chains every stage below in order
+│       ├── secret_scan.yml          # Stage 1 — Gitleaks secret scanning
+│       ├── trivy_fs_scan.yml        # Stage 2 — Trivy filesystem/dependency scan
+│       ├── lint_test.yml            # Stage 3 — Ruff lint
+│       ├── sonar_scan.yml           # Stage 4 — SonarCloud static analysis
+│       ├── docker.yml               # Stage 5 — Build image, Trivy image scan, push to Docker Hub
+│       ├── cd.yml                   # Stage 6 — Deploy to EC2 via docker compose
+│       └── dast_scan.yml            # Stage 7 — OWASP ZAP baseline scan on the live app
+│
+├── data/
+│   └── menu.py                      # Static menu catalog (items, categories, sizes, search)
+│
+├── static/
+│   ├── css/style.css                # Custom styles (on top of Tailwind)
+│   └── js/main.js                   # Mobile nav toggle, small UI behavior
+│
+├── templates/                       # Jinja2 HTML templates
+│   ├── base.html                    # Shared layout (nav, footer) extended by every page
+│   ├── index.html                   # Home page
+│   ├── menu.html                    # Menu listing + search/filter
+│   ├── item.html                    # Item detail page
+│   ├── cart.html                    # Cart page
+│   ├── checkout.html                # Checkout (mock payment form)
+│   ├── confirmation.html            # Order confirmation
+│   ├── rewards.html                 # Rewards/loyalty page
+│   ├── profile.html                 # Mock profile + order history
+│   ├── contact.html                 # Contact Us form
+│   └── 404.html                     # Custom 404 page
+│
+├── app.py                           # Flask app: all routes + business logic
+├── requirements.txt                 # Python runtime dependencies
+├── Dockerfile                       # Builds the production container image
+├── docker-compose.yml               # Declares how the container runs on EC2
+├── sonar-project.properties         # SonarCloud project configuration
+├── Jenkinsfile                      # Legacy/alternative pipeline (Jenkins) — superseded by GitHub Actions
+├── .dockerignore                    # Files excluded from the Docker build context
+└── .gitignore                       # Files excluded from Git
+```
+
+---
+
+## 6. Dependencies
+
+From `requirements.txt` — the app is deliberately minimal, with **no database driver, no ORM, and no frontend build toolchain**:
+
+| Package | Version | Why it's needed |
+|---|---|---|
+| `Flask` | `3.0.3` | The web framework — routing, templating (Jinja2 ships with Flask), sessions, request handling |
+| `gunicorn` | `22.0.0` | Production-grade WSGI HTTP server that actually runs the Flask app inside the container |
+
+Additional tools used **only in CI**, not shipped in the runtime image:
+- `ruff` — Python linter (installed on the fly in `lint_test.yml`)
+- Tailwind CSS — pulled in client-side via CDN `<script>`/`<link>` in `base.html`, not an npm dependency
+
+---
+
+## 7. How It Gets Deployed & Executed on EC2 (Step by Step)
+
+Deployment is handled entirely by `.github/workflows/cd.yml`, triggered as the `Deploy-to-EC2` job inside `devsecops-pipeline.yml`, **after** the image has already been built and scanned. Here is exactly what happens, in order:
+
+**Step 1 — Checkout the repo on the runner**
+`actions/checkout@v4` pulls the repository onto the self-hosted runner, so the latest `docker-compose.yml` is available to copy.
+
+**Step 2 — Copy `docker-compose.yml` to the EC2 host**
+`appleboy/scp-action` securely copies the repo's `docker-compose.yml` file over SSH into `~/coffee-shop/` on the EC2 instance. This ensures EC2 always has the exact compose file version matching the current commit — not a stale one someone edited manually.
+
+**Step 3 — SSH into EC2 and run the deploy script**
+`appleboy/ssh-action` opens an SSH session (using `EC2_HOST`, `EC2_USERNAME`, `EC2_SSH_KEY` secrets) and runs a script on the instance:
+
+1. `export IMAGE=...` / `export CONTAINER_NAME=...` / `export SECRET_KEY=...` / SMTP vars — these populate the shell environment so `docker compose` can substitute the `${VARIABLE}` placeholders inside `docker-compose.yml`.
+2. `docker login` — authenticates to Docker Hub using the `DOCKERHUB_USERNAME` variable and `DOCKERHUB_TOKEN` secret, piped in via stdin (never exposed in process args/logs).
+3. `docker compose -f ~/coffee-shop/docker-compose.yml pull` — downloads the newly-built `coffee-shop:latest` image. The **old container keeps running** during this — there's no downtime yet.
+4. `docker compose -f ~/coffee-shop/docker-compose.yml up -d --remove-orphans` — this is the actual swap: Compose detects the service's image changed, **stops and removes the old `coffee-shop` container**, then creates and starts a new one from the freshly pulled image, in detached mode (`-d`). `--remove-orphans` also removes any containers for services that no longer exist in the compose file.
+5. `docker image prune -af --filter "until=48h"` — deletes unused/dangling Docker **images** older than 48 hours, so old image layers don't fill up the EC2 disk over repeated deploys. (This prunes images, not containers — the container cleanup already happened in step 4.)
+
+**Step 4 — DAST scan confirms it's actually live**
+Immediately after, the `DAST-Scan` job SSHes in again, polls `http://localhost/` until it responds (up to 60s), and only then runs the OWASP ZAP baseline scan — so a broken deploy is caught right away as a failed health check, independent of the security findings.
+
+---
+
+## 8. Dockerfile & docker-compose.yml — Line by Line
+
+### `Dockerfile`
+
+```dockerfile
+FROM python:3.12-slim
+```
+Starts from the official slim Python 3.12 base image — small attack surface and image size compared to the full `python:3.12` image, while still having Python + pip preinstalled.
+
+```dockerfile
+WORKDIR /app
+```
+Sets `/app` as the working directory inside the container — every subsequent `COPY`/`RUN`/`CMD` is relative to this path.
+
+```dockerfile
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+```
+- `PYTHONDONTWRITEBYTECODE=1` stops Python from writing `.pyc` files into the image/container filesystem — unnecessary clutter in a throwaway container.
+- `PYTHONUNBUFFERED=1` forces stdout/stderr to be unbuffered, so `print`/log output shows up immediately in `docker logs` instead of being buffered and delayed.
+
+```dockerfile
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+```
+Copies **only** `requirements.txt` first and installs dependencies before copying the rest of the source code. This is a Docker layer-caching optimization: as long as `requirements.txt` doesn't change, Docker reuses this cached layer on rebuilds instead of reinstalling Flask/Gunicorn every time the app code changes. `--no-cache-dir` keeps pip's download cache out of the image, shrinking its size.
+
+```dockerfile
+COPY . .
+```
+Copies the rest of the application source code (`app.py`, `data/`, `templates/`, `static/`, etc.) into `/app`. Files listed in `.dockerignore` (`.git`, `.venv`, `README.md`, `__pycache__`, etc.) are excluded from this copy.
+
+```dockerfile
+EXPOSE 8000
+```
+Documents that the container listens on port 8000. This is purely informational/metadata — it does **not** actually publish the port; that's done separately via `-p`/`ports:` at run time.
+
+```dockerfile
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "3", "app:app"]
+```
+The container's default startup command: runs **Gunicorn**, binding to all interfaces on port 8000, with 3 worker processes, serving the `app` Flask object from the `app` module (`app.py`). This replaces Flask's own dev server (which `app.py`'s `if __name__ == "__main__"` block uses for *local* runs only) with a production-ready WSGI server.
+
+### `docker-compose.yml`
+
+```yaml
+services:
+  app:
+```
+Declares one service named `app`. This name is just an internal label Compose uses (for `docker compose logs app`, networking, etc.) — it is **not** the container's actual name.
+
+```yaml
+    image: ${IMAGE}
+```
+The image to run, read from the `IMAGE` environment variable at the time `docker compose` is invoked (set by `cd.yml` to `<dockerhub-username>/coffee-shop:latest`). This keeps the compose file generic — it doesn't hardcode a registry username.
+
+```yaml
+    container_name: ${CONTAINER_NAME}
+```
+Pins the actual Docker container name (resolved to `coffee-shop`) regardless of the service's internal name (`app`). This gives a stable, predictable name for `docker ps`/`docker logs`/`docker exec` on the EC2 host.
+
+```yaml
+    ports:
+      - "80:8000"
+```
+Maps host port **80** (what the public internet hits) to container port **8000** (what Gunicorn listens on inside the container). This is why no `sudo`/root is needed inside the container, yet the app is still reachable on the standard HTTP port externally.
+
+```yaml
+    environment:
+      - SECRET_KEY=${SECRET_KEY}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - CONTACT_RECEIVER_EMAIL=${CONTACT_RECEIVER_EMAIL}
+```
+Passes secrets/config into the container as environment variables, each itself substituted from the host shell's environment (which `cd.yml` populates from GitHub Secrets just before running `docker compose`). `app.py` reads these via `os.environ.get(...)` — e.g. `SECRET_KEY` signs the Flask session cookie, and the `SMTP_*` vars configure the Contact Us emailer. None of these are baked into the image itself, so the same image can be reused across environments with different secrets.
+
+```yaml
+    restart: unless-stopped
+```
+Tells Docker to automatically restart this container if it crashes or the EC2 instance/Docker daemon reboots — **unless** someone explicitly ran `docker stop` on it. This is what gives the app resilience without needing a process supervisor.
+
+---
+
+## 9. Running the Pulled Image Yourself on a Fresh EC2 Box
+
+If someone just wants to pull the published image and run it on a brand-new **Ubuntu** or **Amazon Linux** EC2 instance (no GitHub Actions involved), here's every command, explained.
+
+### 9.1 Install Docker
+
+**Ubuntu:**
 ```bash
-docker build -t coppercup-coffee:local .
-docker run -p 8000:8000 -e SECRET_KEY=change-me coppercup-coffee:local
+sudo apt update && sudo apt install -y docker.io
+sudo systemctl enable --now docker
+sudo usermod -aG docker $USER
 ```
+- `apt install docker.io` installs the Docker engine from Ubuntu's repos.
+- `systemctl enable --now docker` starts the Docker daemon now **and** on every future boot.
+- `usermod -aG docker $USER` lets you run `docker` without `sudo` (log out/in or run `newgrp docker` for it to take effect).
 
-or with Docker Compose:
-
-```bash
-docker compose up --build
-```
-
-Visit http://localhost:8000
-
-## CI/CD with GitHub Actions (recommended)
-
-The included `.github/workflows/deploy.yml` builds the Docker image, pushes it to Docker Hub,
-and deploys it to an EC2 instance over SSH — triggered on every push to `main`/`master`, or
-manually via "Run workflow" in the Actions tab.
-
-### Required GitHub repository secrets
-
-Add these under **Settings → Secrets and variables → Actions → New repository secret**:
-
-| Secret              | Value                                                                 |
-|---------------------|------------------------------------------------------------------------|
-| `DOCKERHUB_USERNAME`| Your Docker Hub username                                               |
-| `DOCKERHUB_TOKEN`   | A Docker Hub access token (Account Settings → Security → New Access Token) |
-| `EC2_HOST`          | Your EC2 instance's public IP or DNS name                              |
-| `EC2_USERNAME`      | SSH user for the instance (`ec2-user` for Amazon Linux, `ubuntu` for Ubuntu) |
-| `EC2_SSH_KEY`       | The **private** key (PEM contents) matching the instance's key pair    |
-| `FLASK_SECRET_KEY`  | Any random string, used as the Flask session signing key in production |
-| `SMTP_HOST`         | SMTP server host, e.g. `smtp.gmail.com`                                |
-| `SMTP_PORT`         | SMTP server port, e.g. `587`                                            |
-| `SMTP_USER`         | Sending account's email address                                        |
-| `SMTP_PASSWORD`     | Sending account's app password (for Gmail: Google Account → Security → 2-Step Verification → App passwords) |
-| `CONTACT_RECEIVER_EMAIL` | Inbox that should receive Contact Us submissions (e.g. `gauravsumeet@gmail.com`) |
-
-The EC2 instance must already have Docker installed (see the setup steps below) and its
-security group must allow inbound SSH (22) from GitHub Actions and HTTP (80) from the internet.
-
-## CI/CD with Jenkins (alternative)
-
-The included `Jenkinsfile` is an alternative pipeline if you prefer Jenkins over GitHub Actions.
-It runs the same four stages:
-
-1. **Checkout** — pulls the repo from source control
-2. **Build Docker Image** — builds and tags the image
-3. **Push to DockerHub** — pushes the image to Docker Hub
-4. **Deploy to EC2** — SSHes into an EC2 instance, pulls the new image, and restarts the container
-
-### Jenkins setup
-
-1. Install the **Docker Pipeline** and **SSH Agent** plugins.
-2. Add credentials in Jenkins:
-   - `dockerhub-credentials` — Username/Password credential for Docker Hub.
-   - `flask-secret-key` — Secret text credential; any random string (used as the Flask session key in production).
-   - `ec2-ssh-key` — SSH Username with private key credential for your EC2 instance.
-3. Edit the `EC2_HOST` value in the `Jenkinsfile` to match your instance (e.g. `ec2-user@<your-ec2-public-ip>`).
-4. Create a new Pipeline job in Jenkins pointing at this repository; it will pick up the `Jenkinsfile` automatically.
-
-## Deploying to AWS (EC2 + Docker, no Kubernetes)
-
-### 1. Launch an EC2 instance
-
-- AMI: Amazon Linux 2023 (or Ubuntu 22.04)
-- Instance type: `t2.micro` / `t3.micro` is enough for this demo
-- Security group: allow inbound **TCP 22** (SSH, restrict to your IP) and **TCP 80** (HTTP, from anywhere)
-
-### 2. Install Docker on the instance
-
-Amazon Linux:
-
+**Amazon Linux:**
 ```bash
 sudo yum update -y
 sudo yum install -y docker
 sudo systemctl enable --now docker
 sudo usermod -aG docker ec2-user
 ```
+Same idea, using `yum` and the `ec2-user` default login.
 
-Ubuntu:
+### 9.2 Pull the image
 
 ```bash
-sudo apt update && sudo apt install -y docker.io
-sudo systemctl enable --now docker
-sudo usermod -aG docker ubuntu
+docker pull <dockerhub-username>/coffee-shop:latest
 ```
+Downloads the image layers from Docker Hub. If the repository is private, run `docker login` first with your Docker Hub credentials.
 
-Log out and back in (or `newgrp docker`) for the group change to apply.
+### 9.3 Run it
 
-### 3. Run the container
-
-If you built/pushed an image via GitHub Actions, Jenkins, or manually pushed to Docker Hub:
-
+**Option A — plain `docker run` (fastest, no compose file needed):**
 ```bash
-docker pull <your-dockerhub-username>/coppercup-coffee:latest
-docker run -d --name coppercup-coffee \
+docker run -d \
+  --name coffee-shop \
   --restart unless-stopped \
   -p 80:8000 \
-  -e SECRET_KEY=<a-random-production-secret> \
-  <your-dockerhub-username>/coppercup-coffee:latest
+  -e SECRET_KEY="some-random-production-secret" \
+  -e SMTP_USER="you@gmail.com" \
+  -e SMTP_PASSWORD="your-app-password" \
+  -e CONTACT_RECEIVER_EMAIL="you@gmail.com" \
+  <dockerhub-username>/coffee-shop:latest
 ```
+- `-d` — detached (runs in the background).
+- `--name coffee-shop` — fixed container name.
+- `--restart unless-stopped` — same resilience behavior as the compose file.
+- `-p 80:8000` — exposes it on the standard HTTP port.
+- `-e` — sets each environment variable the app reads at startup.
 
-Visit `http://<your-ec2-public-ip>/` in a browser.
+**Option B — using the repo's `docker-compose.yml`:**
+```bash
+export IMAGE="<dockerhub-username>/coffee-shop:latest"
+export CONTAINER_NAME="coffee-shop"
+export SECRET_KEY="some-random-production-secret"
+export SMTP_HOST="smtp.gmail.com"
+export SMTP_PORT="587"
+export SMTP_USER="you@gmail.com"
+export SMTP_PASSWORD="your-app-password"
+export CONTACT_RECEIVER_EMAIL="you@gmail.com"
 
-### 4. (Optional) One-time manual deploy without CI/CD
+docker compose -f docker-compose.yml up -d
+```
+This mirrors exactly what `cd.yml` does on every automated deploy.
 
-From your machine, with Docker installed locally:
+### 9.4 Confirm it's running
 
 ```bash
-docker build -t <your-dockerhub-username>/coppercup-coffee:latest .
-docker push <your-dockerhub-username>/coppercup-coffee:latest
+docker ps                      # shows the running container, its ports, uptime
+curl http://localhost          # should return the home page HTML
 ```
+Then visit `http://<your-ec2-public-ip>/` in a browser (make sure the EC2 security group allows inbound TCP 80).
 
-Then SSH into the EC2 instance and run the `docker pull` / `docker run` commands from step 3.
-
-### Updating a running deployment
+### 9.5 Go inside the running container
 
 ```bash
-docker pull <your-dockerhub-username>/coppercup-coffee:latest
-docker stop coppercup-coffee && docker rm coppercup-coffee
-docker run -d --name coppercup-coffee --restart unless-stopped -p 80:8000 \
-  -e SECRET_KEY=<same-production-secret> \
-  <your-dockerhub-username>/coppercup-coffee:latest
+docker exec -it coffee-shop bash
+```
+- `exec` — runs a new command inside an *already running* container (as opposed to `docker run`, which starts a brand-new one).
+- `-it` — interactive + allocates a TTY, so you get a usable shell prompt.
+- `bash` — the shell to launch (available here because the base image is Debian-based `python:3.12-slim`).
+
+Once inside, you can inspect the app directly, e.g.:
+```bash
+ls /app                # see the copied source files
+env | grep SMTP         # confirm env vars were passed in correctly
+ps aux                  # see the gunicorn worker processes
+exit                     # leave the container shell (container keeps running)
 ```
 
-This is exactly what the `deploy` job in `.github/workflows/deploy.yml` (or the `Deploy to EC2` stage in `Jenkinsfile`) automates.
+---
 
-## Environment Variables
+## 10. DevSecOps Pipeline Stages — What Each One Does & Why
 
-| Variable     | Purpose                                      | Default (dev only)              |
-|--------------|-----------------------------------------------|----------------------------------|
-| `SECRET_KEY` | Flask session signing key — set a real secret in production | `dev-secret-key-change-in-production` |
-| `PORT`       | Port the dev server listens on (local run only) | `8000`                           |
-| `SMTP_HOST`  | SMTP server used to send Contact Us submissions | `smtp.gmail.com`                |
-| `SMTP_PORT`  | SMTP server port | `587`                           |
-| `SMTP_USER`  | Sending account's email address (must be set for Contact Us to work) | none |
-| `SMTP_PASSWORD` | Sending account's app password | none |
-| `CONTACT_RECEIVER_EMAIL` | Inbox that receives Contact Us submissions | `gauravsumeet@gmail.com` |
+The pipeline is defined in `.github/workflows/devsecops-pipeline.yml`, which chains seven reusable workflows with `needs:` so each stage **gates** the next — if one fails, the pipeline stops and nothing further (including deployment) happens.
 
-## Notes
+| # | Stage | Tool | Significance |
+|---|---|---|---|
+| 1 | **Secret Scanning** | [Gitleaks](https://github.com/gitleaks/gitleaks) | Scans the full git history/diff for committed secrets (API keys, passwords, tokens). Runs **first**, before anything else even builds — leaking a credential is the single worst outcome a pipeline can let through, so it's caught at the earliest possible point. |
+| 2 | **Trivy FS Scan** | [Trivy](https://aquasecurity.github.io/trivy/) (filesystem mode) | Scans the repository's source and dependency manifests (`requirements.txt`) for known CVEs (`CRITICAL`/`HIGH`) *before* a Docker image is even built. This is "shift-left" security — catching a vulnerable dependency before wasting time building/pushing an image that would fail later anyway. |
+| 3 | **Code Linter** | [Ruff](https://docs.astral.sh/ruff/) | Enforces PEP 8 / Python code-quality rules. Not a security tool per se, but catches bugs, unused imports, and style issues that make code harder to review and secure. |
+| 4 | **SonarCloud Scan** | [SonarCloud](https://sonarcloud.io/) | Deeper static analysis — bugs, code smells, maintainability issues, and security "hotspots" (e.g. unsafe string handling) that simple linting won't catch. |
+| 5 | **Docker Build + Image Scan + Push** | Docker Buildx + Trivy (image mode) + `docker push` | Builds the actual production image, then runs Trivy **against the built image** (catching vulnerable OS packages in the base image layer, not just app dependencies) — the image is only pushed to Docker Hub if this scan passes. This stops a vulnerable image from ever reaching the registry, let alone production. |
+| 6 | **Deploy to EC2** | `docker compose` over SSH (self-hosted runner) | Pulls the newly scanned-and-approved image onto the EC2 host and recreates the running container (see [§7](#7-how-it-gets-deployed--executed-on-ec2-step-by-step) for the full breakdown). Only reachable after every prior gate has passed. |
+| 7 | **DAST Scan** | [OWASP ZAP](https://www.zaproxy.org/) baseline scan | A **black-box** scan against the *actually running* app on EC2 — checking for runtime issues static analysis can't see (missing security headers, reflected content, etc.). It first waits for a health check, so a broken deployment fails loudly as an infra problem rather than being misreported as a security finding. ZAP findings are report-only (uploaded as a build artifact) and don't fail the pipeline — only a non-responsive app does, since by this point the risk has already shifted from "should we ship this" to "is it actually live." |
 
-- The cart and "last order" are stored in the server-side Flask session (signed cookie), so no database is required for this demo.
-- Checkout is a mock form — no real payment is processed and no card data is transmitted or stored.
-- No Kubernetes manifests are included by design; deployment targets a single Docker container on EC2.
+---
 
+## 11. Troubleshooting — Container / App Not Running
 
+Run these directly on the EC2 host (SSH in first: `ssh <user>@<ec2-host>`).
 
-  docker build -t coffee-shop:1.0 .  - Command to build Docker Images  # 1. Build the image
-   docker images                                                        # 2. Confirm it exists
-   docker run -d -p 8000:8000 --name coffee-shop coffee-shop:1.0 -      # 3. Create and start the container
-   docker exec -it eb1a8e2def84 bash- To go inside the container
-   docker ps
+**Is the container even running?**
+```bash
+docker ps -a
+```
+Shows all containers (running or stopped) with their status/exit code. If `coffee-shop` shows `Exited (1)` or similar, it crashed on startup.
+
+**Check the application logs:**
+```bash
+docker logs coffee-shop --tail 100 -f
+```
+Tails the last 100 lines and follows new output — look for a Python traceback or a Gunicorn worker boot failure.
+
+**Check Compose's view of things:**
+```bash
+docker compose -f ~/coffee-shop/docker-compose.yml ps
+docker compose -f ~/coffee-shop/docker-compose.yml logs -f
+```
+
+**Inspect container details (env vars, restart count, port mappings):**
+```bash
+docker inspect coffee-shop
+```
+
+**Get a shell inside the (running) container to poke around:**
+```bash
+docker exec -it coffee-shop bash
+```
+
+**Confirm the app responds locally on the host:**
+```bash
+curl -v http://localhost/
+```
+If this fails but the container is "running," the problem is usually the app not actually binding inside the container — check logs.
+
+**Is port 80 actually free / bound to Docker?**
+```bash
+sudo ss -tulpn | grep ':80'
+```
+If another process already holds port 80, Docker will fail to start the container with a "port is already allocated" error.
+
+**Check the Docker daemon itself:**
+```bash
+sudo systemctl status docker
+sudo journalctl -u docker --since "10 min ago"
+```
+
+**Resource problems (image pull failed, container won't start):**
+```bash
+df -h          # disk full?
+free -h        # out of memory?
+docker stats   # live CPU/mem usage per container
+```
+
+**Clean up and retry a fresh deploy manually:**
+```bash
+docker compose -f ~/coffee-shop/docker-compose.yml down
+docker compose -f ~/coffee-shop/docker-compose.yml pull
+docker compose -f ~/coffee-shop/docker-compose.yml up -d
+```
+
+**Check the EC2 Security Group** (not a Docker command, but the #1 cause of "it's running but I can't reach it in the browser"): confirm inbound rules allow `TCP 80` from `0.0.0.0/0` and `TCP 22` from your IP.
