@@ -17,6 +17,18 @@ jobs:
     runs-on: self-hosted
 
     steps:
+      - name: Code Checkout
+        uses: actions/checkout@v4
+
+      - name: Copy docker-compose.yml to EC2
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: "docker-compose.yml"
+          target: "~/coffee-shop"
+
       - name: Deploy with docker compose on EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
