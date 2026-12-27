@@ -8,7 +8,7 @@ on:
   workflow_call:
 
 env:
-  IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/coffee-shop:v1
+  IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/coffee-shop:latest
   CONTAINER_NAME: coffee-shop
 
 jobs:
@@ -37,16 +37,16 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             set -e
-            export IMAGE=${{ env.IMAGE }}
-            export CONTAINER_NAME=${{ env.CONTAINER_NAME }}
-            export SECRET_KEY=${{ secrets.FLASK_SECRET_KEY }}
-            export SMTP_HOST=${{ secrets.SMTP_HOST }}
-            export SMTP_PORT=${{ secrets.SMTP_PORT }}
-            export SMTP_USER=${{ secrets.SMTP_USER }}
-            export SMTP_PASSWORD=${{ secrets.SMTP_PASSWORD }}
-            export CONTACT_RECEIVER_EMAIL=${{ secrets.CONTACT_RECEIVER_EMAIL }}
+            export IMAGE="${{ env.IMAGE }}"
+            export CONTAINER_NAME="${{ env.CONTAINER_NAME }}"
+            export SECRET_KEY="${{ secrets.FLASK_SECRET_KEY }}"
+            export SMTP_HOST="${{ secrets.SMTP_HOST }}"
+            export SMTP_PORT="${{ secrets.SMTP_PORT }}"
+            export SMTP_USER="${{ secrets.SMTP_USER }}"
+            export SMTP_PASSWORD="${{ secrets.SMTP_PASSWORD }}"
+            export CONTACT_RECEIVER_EMAIL="${{ secrets.CONTACT_RECEIVER_EMAIL }}"
 
-            echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u ${{ vars.DOCKERHUB_USERNAME }} --password-stdin
+            echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ vars.DOCKERHUB_USERNAME }}" --password-stdin
 
             docker compose -f ~/coffee-shop/docker-compose.yml pull
             docker compose -f ~/coffee-shop/docker-compose.yml up -d --remove-orphans
