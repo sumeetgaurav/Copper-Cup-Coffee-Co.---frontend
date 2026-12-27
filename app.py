@@ -2,9 +2,9 @@ import os
 import uuid
 from datetime import datetime
 
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, flash, redirect, render_template, request, session, url_for
 
-from data.menu import MENU, CATEGORIES, SIZES, get_item, search_menu
+from data.menu import CATEGORIES, MENU, SIZES, get_item, search_menu
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
@@ -195,5 +195,5 @@ def not_found(_e):
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 8000))
+    port = int(os.environ.get("PORT", "8000"))
     app.run(host="0.0.0.0", port=port, debug=True)
