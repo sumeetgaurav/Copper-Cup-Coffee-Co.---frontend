@@ -90,6 +90,11 @@ Add these under **Settings → Secrets and variables → Actions → New reposit
 | `EC2_USERNAME`      | SSH user for the instance (`ec2-user` for Amazon Linux, `ubuntu` for Ubuntu) |
 | `EC2_SSH_KEY`       | The **private** key (PEM contents) matching the instance's key pair    |
 | `FLASK_SECRET_KEY`  | Any random string, used as the Flask session signing key in production |
+| `SMTP_HOST`         | SMTP server host, e.g. `smtp.gmail.com`                                |
+| `SMTP_PORT`         | SMTP server port, e.g. `587`                                            |
+| `SMTP_USER`         | Sending account's email address                                        |
+| `SMTP_PASSWORD`     | Sending account's app password (for Gmail: Google Account → Security → 2-Step Verification → App passwords) |
+| `CONTACT_RECEIVER_EMAIL` | Inbox that should receive Contact Us submissions (e.g. `gauravsumeet@gmail.com`) |
 
 The EC2 instance must already have Docker installed (see the setup steps below) and its
 security group must allow inbound SSH (22) from GitHub Actions and HTTP (80) from the internet.
@@ -187,6 +192,11 @@ This is exactly what the `deploy` job in `.github/workflows/deploy.yml` (or the 
 |--------------|-----------------------------------------------|----------------------------------|
 | `SECRET_KEY` | Flask session signing key — set a real secret in production | `dev-secret-key-change-in-production` |
 | `PORT`       | Port the dev server listens on (local run only) | `8000`                           |
+| `SMTP_HOST`  | SMTP server used to send Contact Us submissions | `smtp.gmail.com`                |
+| `SMTP_PORT`  | SMTP server port | `587`                           |
+| `SMTP_USER`  | Sending account's email address (must be set for Contact Us to work) | none |
+| `SMTP_PASSWORD` | Sending account's app password | none |
+| `CONTACT_RECEIVER_EMAIL` | Inbox that receives Contact Us submissions | `gauravsumeet@gmail.com` |
 
 ## Notes
 

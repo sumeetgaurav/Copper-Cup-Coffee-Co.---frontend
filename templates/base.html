@@ -26,6 +26,7 @@
     }
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block extra_head %}{% endblock %}
 </head>
 <body class="bg-cream text-stone-800 font-body min-h-screen flex flex-col">
 
@@ -38,10 +39,11 @@
         </a>
 
         <nav class="hidden md:flex items-center gap-7 font-medium">
-          <a href="{{ url_for('home') }}" class="nav-link">Home</a>
-          <a href="{{ url_for('menu') }}" class="nav-link">Menu</a>
-          <a href="{{ url_for('rewards') }}" class="nav-link">Rewards</a>
-          <a href="{{ url_for('profile') }}" class="nav-link">Profile</a>
+          <a href="{{ url_for('home') }}" class="nav-link{{ ' active' if request.endpoint == 'home' else '' }}">Home</a>
+          <a href="{{ url_for('menu') }}" class="nav-link{{ ' active' if request.endpoint in ('menu', 'item_detail', 'search') else '' }}">Menu</a>
+          <a href="{{ url_for('rewards') }}" class="nav-link{{ ' active' if request.endpoint == 'rewards' else '' }}">Rewards</a>
+          <a href="{{ url_for('profile') }}" class="nav-link{{ ' active' if request.endpoint == 'profile' else '' }}">Profile</a>
+          <a href="{{ url_for('contact') }}" class="nav-link{{ ' active' if request.endpoint == 'contact' else '' }}">Contact Us</a>
         </nav>
 
         <div class="flex items-center gap-4">
@@ -60,10 +62,11 @@
       </div>
 
       <nav id="mobile-menu" class="hidden md:hidden pb-4 flex flex-col gap-3 font-medium">
-        <a href="{{ url_for('home') }}" class="nav-link">Home</a>
-        <a href="{{ url_for('menu') }}" class="nav-link">Menu</a>
-        <a href="{{ url_for('rewards') }}" class="nav-link">Rewards</a>
-        <a href="{{ url_for('profile') }}" class="nav-link">Profile</a>
+        <a href="{{ url_for('home') }}" class="nav-link{{ ' active' if request.endpoint == 'home' else '' }}">Home</a>
+        <a href="{{ url_for('menu') }}" class="nav-link{{ ' active' if request.endpoint in ('menu', 'item_detail', 'search') else '' }}">Menu</a>
+        <a href="{{ url_for('rewards') }}" class="nav-link{{ ' active' if request.endpoint == 'rewards' else '' }}">Rewards</a>
+        <a href="{{ url_for('profile') }}" class="nav-link{{ ' active' if request.endpoint == 'profile' else '' }}">Profile</a>
+        <a href="{{ url_for('contact') }}" class="nav-link{{ ' active' if request.endpoint == 'contact' else '' }}">Contact Us</a>
         <form action="{{ url_for('search') }}" method="get" class="pt-2">
           <input type="text" name="q" placeholder="Search menu..."
                  class="rounded-full px-4 py-1.5 text-sm text-stone-800 bg-cream/90 w-full focus:outline-none focus:ring-2 focus:ring-copper" />
@@ -114,5 +117,6 @@
   </footer>
 
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block extra_scripts %}{% endblock %}
 </body>
 </html>

@@ -4,6 +4,9 @@ pipeline {
     environment {
         DOCKERHUB_CREDENTIALS = credentials('dockerhub-credentials')
         FLASK_SECRET_KEY      = credentials('flask-secret-key')
+        SMTP_USER             = credentials('smtp-user')
+        SMTP_PASSWORD         = credentials('smtp-password')
+        CONTACT_RECEIVER_EMAIL = "gauravsumeet@gmail.com"
         IMAGE_NAME            = "${DOCKERHUB_CREDENTIALS_USR}/coppercup-coffee"
         IMAGE_TAG             = "${env.BUILD_NUMBER}"
         EC2_HOST              = "ec2-user@YOUR_EC2_PUBLIC_IP"
@@ -44,6 +47,9 @@ pipeline {
                                 --restart unless-stopped \
                                 -p 80:${APP_PORT} \
                                 -e SECRET_KEY=${FLASK_SECRET_KEY} \
+                                -e SMTP_USER=${SMTP_USER} \
+                                -e SMTP_PASSWORD=${SMTP_PASSWORD} \
+                                -e CONTACT_RECEIVER_EMAIL=${CONTACT_RECEIVER_EMAIL} \
                                 ${IMAGE_NAME}:latest
                         '
                     """

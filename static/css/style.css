@@ -31,6 +31,14 @@ h1, h2, h3, h4, .font-display {
   width: 100%;
 }
 
+.nav-link.active {
+  color: #E2A268;
+}
+
+.nav-link.active::after {
+  width: 100%;
+}
+
 .card-hover {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
