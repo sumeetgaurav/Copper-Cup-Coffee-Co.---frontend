@@ -213,6 +213,9 @@ Additional tools used **only in CI**, not shipped in the runtime image:
 
 Deployment is handled entirely by `.github/workflows/cd.yml`, triggered as the `Deploy-to-EC2` job inside `devsecops-pipeline.yml`, **after** the image has already been built and scanned. Here is exactly what happens, in order:
 
+**Prerequisite — Docker & Docker Compose already installed on the EC2 host**
+None of the steps below install Docker. The pipeline assumes the EC2 instance already has the Docker engine and the `docker compose` plugin set up — this is a one-time, manual setup step done before the workflow ever runs (see [§9.1](#91-install-docker) for the exact `apt`/`yum` commands). If the host is missing either one, `docker compose pull`/`up -d` in Step 3 below will simply fail.
+
 **Step 1 — Checkout the repo on the runner**
 `actions/checkout@v4` pulls the repository onto the self-hosted runner, so the latest `docker-compose.yml` is available to copy.
 

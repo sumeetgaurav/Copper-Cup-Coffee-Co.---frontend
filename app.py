@@ -231,6 +231,10 @@ def profile():
 @app.route("/contact", methods=["GET", "POST"])
 def contact():
     if request.method == "POST":
+        if request.form.get("website", "").strip():
+            flash("Thanks for reaching out! We'll get back to you soon.", "success")
+            return redirect(url_for("contact"))
+
         name = request.form.get("name", "").strip()
         phone = request.form.get("phone", "").strip()
         email = request.form.get("email", "").strip()
