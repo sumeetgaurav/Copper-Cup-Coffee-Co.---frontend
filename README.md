@@ -336,6 +336,13 @@ sudo usermod -aG docker $USER
 - `systemctl enable --now docker` starts the Docker daemon now **and** on every future boot.
 - `usermod -aG docker $USER` lets you run `docker` without `sudo` (log out/in or run `newgrp docker` for it to take effect).
 
+```bash
+sudo apt install -y docker-compose-plugin
+docker compose version
+```
+- `docker.io` only installs the Docker **engine** — the `docker compose` subcommand used throughout this repo (§7, §9.3 Option B, §11) comes from the separate `docker-compose-plugin` package, so it needs to be installed explicitly.
+- `docker compose version` confirms the plugin is wired up correctly.
+
 **Amazon Linux:**
 ```bash
 sudo yum update -y
@@ -344,6 +351,15 @@ sudo systemctl enable --now docker
 sudo usermod -aG docker ec2-user
 ```
 Same idea, using `yum` and the `ec2-user` default login.
+
+```bash
+sudo mkdir -p /usr/local/lib/docker/cli-plugins
+sudo curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+docker compose version
+```
+Amazon Linux's `yum` repos don't ship a `docker-compose-plugin` package, so the Compose CLI plugin is installed by downloading the official binary straight from the [Docker Compose releases page](https://github.com/docker/compose/releases) into Docker's CLI plugins directory, then marking it executable.
 
 ### 9.2 Pull the image
 
