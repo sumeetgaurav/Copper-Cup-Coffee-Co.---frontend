@@ -328,20 +328,30 @@ If someone just wants to pull the published image and run it on a brand-new **Ub
 
 **Ubuntu:**
 ```bash
-sudo apt update && sudo apt install -y docker.io
+# Remove any older/conflicting Docker packages first (e.g. docker.io) —
+# leaving one running while installing another is what causes the
+# "no sockets found via socket activation" failure below.
+sudo apt-get remove -y docker docker-engine docker.io containerd runc 2>/dev/null || true
+
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl gnupg
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+echo \
+  "deb [arch=\"$(dpkg --print-architecture)\" signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  \"$(. /etc/os-release && echo "$VERSION_CODENAME")\" stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo systemctl enable --now docker
 sudo usermod -aG docker $USER
-```
-- `apt install docker.io` installs the Docker engine from Ubuntu's repos.
-- `systemctl enable --now docker` starts the Docker daemon now **and** on every future boot.
-- `usermod -aG docker $USER` lets you run `docker` without `sudo` (log out/in or run `newgrp docker` for it to take effect).
-
-```bash
-sudo apt install -y docker-compose-plugin
 docker compose version
 ```
-- `docker.io` only installs the Docker **engine** — the `docker compose` subcommand used throughout this repo (§7, §9.3 Option B, §11) comes from the separate `docker-compose-plugin` package, so it needs to be installed explicitly.
-- `docker compose version` confirms the plugin is wired up correctly.
+- Installs Docker **from Docker's own official repo** (not Ubuntu's `docker.io` package), which ships the engine, CLI, Buildx, and the `docker compose` plugin together — no separate compose install step needed.
+- `systemctl enable --now docker` starts the Docker daemon now **and** on every future boot.
+- `usermod -aG docker $USER` lets you run `docker` without `sudo`. This only affects your **own shell** (log out/in, or run `newgrp docker`) — if a GitHub Actions self-hosted runner is also on this box, its service must be **restarted** separately to pick up the new group (see §11's socket-activation entry for why, and the runner-restart command there).
 
 **Amazon Linux:**
 ```bash
@@ -494,6 +504,21 @@ If another process already holds port 80, Docker will fail to start the containe
 ```bash
 sudo systemctl status docker
 sudo journalctl -u docker --since "10 min ago"
+```
+
+**`docker.service` fails with `no sockets found via socket activation` / `docker.socket` shows `service-start-limit-hit`:**
+This happens when `docker.socket`'s unit file changed while an older Docker package (e.g. `docker.io`) was still running — systemd is left holding a stale socket file descriptor and refuses to restart until cleared. Typically follows right after installing/upgrading Docker (see §9.1). Fix:
+```bash
+sudo systemctl daemon-reload
+sudo systemctl reset-failed docker.socket docker.service
+sudo systemctl restart docker.socket
+sudo systemctl start docker.service
+docker run --rm hello-world   # confirms the daemon is healthy again
+```
+If a GitHub Actions self-hosted runner lives on this box, restart it too so it picks up the `docker` group membership from `usermod -aG docker $USER` (adding a user to a group never affects an already-running service):
+```bash
+RUNNER_SVC=$(systemctl list-units --type=service --all --no-legend | awk '{print $1}' | grep '^actions\.runner\.' | head -n1)
+sudo systemctl restart "$RUNNER_SVC"
 ```
 
 **Resource problems (image pull failed, container won't start):**
